@@ -1,0 +1,12 @@
+# Follows the phone's light/dark setting.
+[theme.light]
+primaryColor = "#1f5130"
+backgroundColor = "#f6f1e4"
+secondaryBackgroundColor = "#ebe4d0"
+textColor = "#1d2a22"
+
+[theme.dark]
+primaryColor = "#c9a227"
+backgroundColor = "#0d1712"
+secondaryBackgroundColor = "#16281e"
+textColor = "#eef2ea"
