@@ -1,0 +1,62 @@
+name: Keep Henry's app awake
+
+on:
+  schedule:
+    - cron: "41 */2 * * *" # every 2 hours (UTC), leaves slack for runs GitHub delays or skips
+  workflow_dispatch: # lets you run it manually from the Actions tab
+
+permissions: {}
+
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Playwright
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Visit app (and wake it if asleep)
+        env:
+          APP_URL: https://henrys-app.streamlit.app/
+        run: |
+          python - <<'EOF'
+          import os, re, sys, time
+          from playwright.sync_api import sync_playwright
+
+          def app_loaded(page):
+              # Streamlit Cloud shows the app inside a frame, so check them all
+              return any(f.locator('[data-testid="stApp"]').count() > 0 for f in page.frames)
+
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              page = browser.new_page()
+              page.goto(os.environ["APP_URL"], wait_until="domcontentloaded", timeout=60000)
+              page.wait_for_timeout(8000)
+
+              wake = page.get_by_role("button", name=re.compile("get this app back up", re.I))
+              if wake.count() > 0:
+                  print("App was asleep - clicking wake button...")
+                  wake.first.click()
+
+              deadline = time.time() + 180
+              loaded = app_loaded(page)
+              while not loaded and time.time() < deadline:
+                  page.wait_for_timeout(3000)
+                  loaded = app_loaded(page)
+
+              if not loaded:
+                  print("App did not load. Page title:", page.title())
+                  browser.close()
+                  sys.exit(1)
+
+              page.wait_for_timeout(15000) # stay on the page so the visit counts
+              print("App is awake:", page.title())
+              browser.close()
+          EOF
